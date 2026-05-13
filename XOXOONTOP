@@ -1,0 +1,1182 @@
+--[[
+    ╔════════════════════════════════════╗
+    ║   XoXo HUB | OP Morph v1          ║
+    ║   Full Avatar + Name Everywhere    ║
+    ║   Madium Compatible                ║
+    ╚════════════════════════════════════╝
+--]]
+
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local TS = game:GetService("TweenService")
+local RS = game:GetService("RunService")
+
+-- CLEANUP
+pcall(function()
+    for _,v in ipairs(game:GetService("CoreGui"):GetChildren()) do
+        if v.Name=="XoXoMorph" then v:Destroy() end end
+    for _,v in ipairs(LP.PlayerGui:GetChildren()) do
+        if v.Name=="XoXoMorph" then v:Destroy() end end
+end)
+
+-- GUI
+local sg = Instance.new("ScreenGui")
+sg.Name="XoXoMorph"; sg.ResetOnSpawn=false
+sg.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; sg.IgnoreGuiInset=true
+pcall(function() sg.Parent=game:GetService("CoreGui") end)
+if not sg.Parent then sg.Parent=LP:WaitForChild("PlayerGui") end
+
+local C = {
+    bg=Color3.fromRGB(28,28,33),titleBg=Color3.fromRGB(36,36,42),
+    card=Color3.fromRGB(42,42,49),text=Color3.fromRGB(222,222,228),
+    sub=Color3.fromRGB(148,148,160),accent=Color3.fromRGB(135,115,255),
+    orange=Color3.fromRGB(230,160,60),white=Color3.fromRGB(255,255,255),
+    border=Color3.fromRGB(50,50,58),green=Color3.fromRGB(100,220,130),
+    red=Color3.fromRGB(220,100,100),yellow=Color3.fromRGB(220,200,80),
+    inputBg=Color3.fromRGB(34,34,40),inputBor=Color3.fromRGB(60,60,70),
+    listItem=Color3.fromRGB(38,38,45),listHov=Color3.fromRGB(50,48,65),
+    tabOn=Color3.fromRGB(135,115,255),tabOff=Color3.fromRGB(55,55,65),
+    tabText=Color3.fromRGB(200,200,210),
+}
+
+-- MAIN FRAME
+local mf = Instance.new("Frame")
+mf.Name="Main"; mf.Size=UDim2.new(0,300,0,480)
+mf.Position=UDim2.new(0.5,-150,0.5,-240)
+mf.BackgroundColor3=C.bg; mf.BorderSizePixel=0
+mf.Active=true; mf.Parent=sg
+Instance.new("UICorner",mf).CornerRadius=UDim.new(0,10)
+Instance.new("UIStroke",mf).Color=C.border
+
+-- TITLE
+local tb=Instance.new("Frame"); tb.Size=UDim2.new(1,0,0,36)
+tb.BackgroundColor3=C.titleBg; tb.BorderSizePixel=0; tb.Parent=mf
+Instance.new("UICorner",tb).CornerRadius=UDim.new(0,10)
+local tbP=Instance.new("Frame"); tbP.Size=UDim2.new(1,0,0,12)
+tbP.Position=UDim2.new(0,0,1,-12); tbP.BackgroundColor3=C.titleBg
+tbP.BorderSizePixel=0; tbP.Parent=tb
+local ttl=Instance.new("TextLabel"); ttl.Text="XoXo HUB | OP Morph"
+ttl.Size=UDim2.new(1,-44,1,0); ttl.Position=UDim2.new(0,12,0,0)
+ttl.BackgroundTransparency=1; ttl.TextColor3=C.text; ttl.TextSize=13
+ttl.Font=Enum.Font.GothamBold; ttl.TextXAlignment=Enum.TextXAlignment.Left
+ttl.Parent=tb
+local dragBtn=Instance.new("TextButton"); dragBtn.Size=UDim2.new(1,-36,1,0)
+dragBtn.BackgroundTransparency=1; dragBtn.Text=""; dragBtn.AutoButtonColor=false
+dragBtn.Parent=tb
+local minBtn=Instance.new("TextButton"); minBtn.Text="-"
+minBtn.Size=UDim2.new(0,26,0,26); minBtn.Position=UDim2.new(1,-32,0,5)
+minBtn.BackgroundTransparency=1; minBtn.TextColor3=C.sub
+minBtn.TextSize=20; minBtn.Font=Enum.Font.GothamBold
+minBtn.AutoButtonColor=false; minBtn.Parent=tb
+local ct=Instance.new("Frame"); ct.Size=UDim2.new(1,-14,1,-44)
+ct.Position=UDim2.new(0,7,0,40); ct.BackgroundTransparency=1
+ct.ClipsDescendants=true; ct.Parent=mf
+
+-- ═══════════ STATE ═══════════
+local morphActive = false
+local morphedName = nil
+local morphedDisplay = nil
+local morphedUserId = nil
+local morphedAs = nil
+local nameTagGui = nil
+local originalName = LP.Name
+local originalDisplay = LP.DisplayName
+local originalUserId = LP.UserId
+local statusLbl = nil
+local originalThumb = nil
+local targetThumb = nil
+
+-- Get original thumbnail immediately
+pcall(function()
+    local c, r = Players:GetUserThumbnailAsync(originalUserId,
+        Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+    if r then originalThumb = c end
+end)
+
+-- ═══════════ TOAST ═══════════
+local function toast(msg, col, dur)
+    local t = Instance.new("TextLabel")
+    t.Size=UDim2.new(0,280,0,32); t.Position=UDim2.new(0.5,-140,1,10)
+    t.BackgroundColor3=C.titleBg; t.TextColor3=col or C.green
+    t.Text=msg; t.TextSize=11; t.Font=Enum.Font.GothamBold
+    t.BorderSizePixel=0; t.Parent=sg
+    Instance.new("UICorner",t).CornerRadius=UDim.new(0,8)
+    Instance.new("UIStroke",t).Color=col or C.green
+    TS:Create(t,TweenInfo.new(0.3),{Position=UDim2.new(0.5,-140,1,-45)}):Play()
+    task.delay(dur or 2.5, function()
+        TS:Create(t,TweenInfo.new(0.3),{Position=UDim2.new(0.5,-140,1,10)}):Play()
+        task.wait(0.35); t:Destroy()
+    end)
+end
+
+-- ══════════════════════════════════════════════
+--   MORPH ENGINE — TWO APPROACHES
+-- ══════════════════════════════════════════════
+
+--[[
+    APPROACH 1: HumanoidDescription (best — handles scale+anims+everything)
+    APPROACH 2: Manual clone (fallback — clothing+accessories+face+name)
+    
+    We try Approach 1 first. If it errors we use Approach 2.
+    After either approach we layer extra stuff on top.
+]]
+
+local function tryApplyDescription(char, userId, sourcePlayer)
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum then return false, "No humanoid" end
+
+    -- Try 1: Clone description from server player
+    if sourcePlayer and sourcePlayer.Character then
+        local srcHum = sourcePlayer.Character:FindFirstChildOfClass("Humanoid")
+        if srcHum then
+            local s, e = pcall(function()
+                local desc = srcHum:GetAppliedDescription()
+                if desc then
+                    local copy = desc:Clone()
+                    hum:ApplyDescription(copy)
+                end
+            end)
+            if s then return true, "Server player desc" end
+            print("[Morph] Player desc failed: " .. tostring(e))
+        end
+    end
+
+    -- Try 2: Download description from Roblox
+    if userId then
+        local s, e = pcall(function()
+            local desc = Players:GetHumanoidDescriptionFromUserId(userId)
+            if desc then
+                hum:ApplyDescription(desc)
+            end
+        end)
+        if s then return true, "Downloaded desc" end
+        print("[Morph] Download desc failed: " .. tostring(e))
+    end
+
+    return false, "All desc methods failed"
+end
+
+-- Manual clone functions (fallback)
+local function stripChar(char)
+    for _, obj in ipairs(char:GetChildren()) do
+        pcall(function()
+            if obj:IsA("Accessory") or obj:IsA("Hat")
+            or obj:IsA("Shirt") or obj:IsA("Pants")
+            or obj:IsA("ShirtGraphic") or obj:IsA("CharacterMesh")
+            or obj:IsA("BodyColors") then
+                obj:Destroy()
+            end
+        end)
+    end
+    pcall(function()
+        local head = char:FindFirstChild("Head")
+        if head then
+            for _, d in ipairs(head:GetChildren()) do
+                if d:IsA("Decal") or d:IsA("Texture") then d:Destroy() end
+            end
+        end
+    end)
+end
+
+local function cloneStuff(source, char)
+    local results = {acc=0, cloth=0, face=false, colors=false, anims=false}
+
+    -- Accessories
+    for _, obj in ipairs(source:GetDescendants()) do
+        if obj:IsA("Accessory") or obj:IsA("Hat") then
+            pcall(function()
+                local clone = obj:Clone()
+                local handle = clone:FindFirstChild("Handle")
+                if handle then
+                    for _, w in ipairs(handle:GetChildren()) do
+                        if w:IsA("Weld") or w:IsA("WeldConstraint")
+                        or w:IsA("Motor6D") then w:Destroy() end
+                    end
+                end
+                clone.Parent = char
+                task.wait(0.03)
+                -- Manual weld if needed
+                if handle then
+                    local welded = false
+                    for _, w in ipairs(handle:GetChildren()) do
+                        if w:IsA("Weld") or w:IsA("WeldConstraint") then
+                            welded=true; break end
+                    end
+                    if not welded then
+                        local att = nil
+                        for _, a in ipairs(handle:GetChildren()) do
+                            if a:IsA("Attachment") then att=a; break end
+                        end
+                        if att then
+                            for _, part in ipairs(char:GetChildren()) do
+                                if part:IsA("BasePart") then
+                                    local m = part:FindFirstChild(att.Name)
+                                    if m and m:IsA("Attachment") then
+                                        local w=Instance.new("Weld")
+                                        w.Part0=part; w.Part1=handle
+                                        w.C0=m.CFrame; w.C1=att.CFrame
+                                        w.Parent=handle; break
+                                    end
+                                end
+                            end
+                        else
+                            local head = char:FindFirstChild("Head")
+                            if head then
+                                local w=Instance.new("Weld")
+                                w.Part0=head; w.Part1=handle
+                                w.C0=CFrame.new(0,0.5,0); w.Parent=handle
+                            end
+                        end
+                    end
+                end
+                results.acc = results.acc + 1
+            end)
+        end
+    end
+
+    -- Clothing
+    for _, obj in ipairs(source:GetDescendants()) do
+        pcall(function()
+            if obj:IsA("Shirt") then
+                local e=char:FindFirstChildOfClass("Shirt")
+                if e then e:Destroy() end
+                local s=Instance.new("Shirt")
+                s.ShirtTemplate=obj.ShirtTemplate; s.Parent=char
+                results.cloth=results.cloth+1
+            elseif obj:IsA("Pants") then
+                local e=char:FindFirstChildOfClass("Pants")
+                if e then e:Destroy() end
+                local p=Instance.new("Pants")
+                p.PantsTemplate=obj.PantsTemplate; p.Parent=char
+                results.cloth=results.cloth+1
+            elseif obj:IsA("ShirtGraphic") then
+                local e=char:FindFirstChildOfClass("ShirtGraphic")
+                if e then e:Destroy() end
+                local s2=Instance.new("ShirtGraphic")
+                s2.Graphic=obj.Graphic; s2.Parent=char
+                results.cloth=results.cloth+1
+            end
+        end)
+    end
+
+    -- Body Colors
+    pcall(function()
+        for _, obj in ipairs(source:GetDescendants()) do
+            if obj:IsA("BodyColors") then
+                local e=char:FindFirstChildOfClass("BodyColors")
+                if e then e:Destroy() end
+                local bc=Instance.new("BodyColors")
+                bc.HeadColor3=obj.HeadColor3
+                bc.TorsoColor3=obj.TorsoColor3
+                bc.LeftArmColor3=obj.LeftArmColor3
+                bc.RightArmColor3=obj.RightArmColor3
+                bc.LeftLegColor3=obj.LeftLegColor3
+                bc.RightLegColor3=obj.RightLegColor3
+                bc.Parent=char; results.colors=true; break
+            end
+        end
+    end)
+
+    -- Face (all methods)
+    local tgtHead = char:FindFirstChild("Head")
+    if tgtHead then
+        -- Remove old face
+        for _, d in ipairs(tgtHead:GetChildren()) do
+            if d:IsA("Decal") or d:IsA("Texture") then d:Destroy() end
+        end
+
+        -- Method 1: Decal on source Head
+        pcall(function()
+            local srcHead = source:FindFirstChild("Head")
+            if srcHead then
+                for _, d in ipairs(srcHead:GetChildren()) do
+                    if d:IsA("Decal") then
+                        d:Clone().Parent = tgtHead
+                        results.face = true; return
+                    end
+                end
+            end
+        end)
+
+        -- Method 2: Search anywhere
+        if not results.face then
+            pcall(function()
+                for _, obj in ipairs(source:GetDescendants()) do
+                    if (obj:IsA("Decal") or obj:IsA("Texture"))
+                    and obj.Name:lower():find("face") then
+                        obj:Clone().Parent = tgtHead
+                        results.face = true; break
+                    end
+                end
+            end)
+        end
+
+        -- Method 3: MeshPart TextureID
+        if not results.face then
+            pcall(function()
+                local srcHead = source:FindFirstChild("Head")
+                if srcHead and srcHead:IsA("MeshPart")
+                and tgtHead:IsA("MeshPart") then
+                    if srcHead.TextureID ~= "" then
+                        tgtHead.TextureID = srcHead.TextureID
+                        results.face = true
+                    end
+                end
+            end)
+        end
+
+        -- Method 4: SpecialMesh
+        pcall(function()
+            local srcHead = source:FindFirstChild("Head")
+            if srcHead then
+                local sm = srcHead:FindFirstChildOfClass("SpecialMesh")
+                local tm = tgtHead:FindFirstChildOfClass("SpecialMesh")
+                if sm and tm then
+                    pcall(function() tm.MeshId=sm.MeshId end)
+                    pcall(function() tm.TextureId=sm.TextureId end)
+                    pcall(function() tm.Scale=sm.Scale end)
+                end
+            end
+        end)
+
+        -- Method 5: Default face if nothing found
+        if not results.face then
+            pcall(function()
+                local d=Instance.new("Decal"); d.Name="face"
+                d.Texture="rbxasset://textures/face.png"
+                d.Face=Enum.NormalId.Front; d.Parent=tgtHead
+            end)
+        end
+    end
+
+    -- R6 CharacterMesh
+    for _, obj in ipairs(source:GetDescendants()) do
+        if obj:IsA("CharacterMesh") then
+            pcall(function() obj:Clone().Parent=char end)
+        end
+    end
+
+    -- R15 Body Parts (MeshId, TextureID, Color, Size)
+    local r15 = {"Head","UpperTorso","LowerTorso",
+        "LeftUpperArm","LeftLowerArm","LeftHand",
+        "RightUpperArm","RightLowerArm","RightHand",
+        "LeftUpperLeg","LeftLowerLeg","LeftFoot",
+        "RightUpperLeg","RightLowerLeg","RightFoot"}
+    for _, name in ipairs(r15) do
+        pcall(function()
+            local src = source:FindFirstChild(name)
+            local tgt = char:FindFirstChild(name)
+            if src and tgt then
+                if src:IsA("MeshPart") and tgt:IsA("MeshPart") then
+                    pcall(function() tgt.MeshId=src.MeshId end)
+                    pcall(function() tgt.TextureID=src.TextureID end)
+                    pcall(function() tgt.Color=src.Color end)
+                    pcall(function() tgt.Size=src.Size end)
+                    pcall(function() tgt.Material=src.Material end)
+                    pcall(function() tgt.Transparency=src.Transparency end)
+                end
+                if src:IsA("BasePart") and tgt:IsA("BasePart") then
+                    pcall(function() tgt.Color=src.Color end)
+                end
+            end
+        end)
+    end
+
+    -- Scale values
+    pcall(function()
+        local srcHum = source:FindFirstChildOfClass("Humanoid")
+        local tgtHum = char:FindFirstChildOfClass("Humanoid")
+        if srcHum and tgtHum then
+            local scales = {"BodyDepthScale","BodyHeightScale","BodyWidthScale",
+                "HeadScale","BodyProportionScale","BodyTypeScale"}
+            for _, name in ipairs(scales) do
+                pcall(function()
+                    local sv = srcHum:FindFirstChild(name)
+                    if sv and sv:IsA("NumberValue") then
+                        local tv = tgtHum:FindFirstChild(name)
+                        if tv then tv:Destroy(); task.wait(0.01) end
+                        local nv = Instance.new("NumberValue")
+                        nv.Name=name; nv.Value=sv.Value; nv.Parent=tgtHum
+                    end
+                end)
+            end
+            pcall(function() tgtHum:BuildRigFromAttachments() end)
+        end
+    end)
+
+    -- Animate script clone
+    pcall(function()
+        local srcAnimate = source:FindFirstChild("Animate")
+        if srcAnimate then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                local animator = hum:FindFirstChildOfClass("Animator")
+                if animator then
+                    for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                        pcall(function() track:Stop(0) end)
+                    end
+                end
+            end
+            local old = char:FindFirstChild("Animate")
+            if old then old.Disabled=true; task.wait(0.1); old:Destroy() end
+            task.wait(0.1)
+            local new = srcAnimate:Clone()
+            new.Disabled=true; new.Parent=char
+            task.wait(0.1); new.Disabled=false
+            results.anims=true
+        end
+    end)
+
+    return results
+end
+
+-- ══════════════════════════════════════════════
+--   NAME TAG (above head)
+-- ══════════════════════════════════════════════
+local function setNameTag(name, display)
+    pcall(function() if nameTagGui then nameTagGui:Destroy() end end)
+    pcall(function()
+        local char=LP.Character; if not char then return end
+        local head=char:FindFirstChild("Head")
+        local hum=char:FindFirstChildOfClass("Humanoid")
+        if not head or not hum then return end
+        hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+        nameTagGui=Instance.new("BillboardGui")
+        nameTagGui.Name="XoXoTag"; nameTagGui.Adornee=head
+        nameTagGui.Size=UDim2.new(0,200,0,50)
+        nameTagGui.StudsOffset=Vector3.new(0,2.2,0)
+        nameTagGui.AlwaysOnTop=false; nameTagGui.MaxDistance=100
+        nameTagGui.Parent=char
+        local d=Instance.new("TextLabel"); d.Size=UDim2.new(1,0,0.6,0)
+        d.BackgroundTransparency=1; d.TextColor3=Color3.new(1,1,1)
+        d.Text=display or name; d.TextSize=15
+        d.Font=Enum.Font.GothamBold; d.TextStrokeTransparency=0.5
+        d.TextStrokeColor3=Color3.new(0,0,0); d.Parent=nameTagGui
+        if display and display~=name then
+            local u=Instance.new("TextLabel"); u.Size=UDim2.new(1,0,0.4,0)
+            u.Position=UDim2.new(0,0,0.6,0); u.BackgroundTransparency=1
+            u.TextColor3=Color3.fromRGB(180,180,180); u.Text="@"..name
+            u.TextSize=11; u.Font=Enum.Font.Gotham
+            u.TextStrokeTransparency=0.7; u.TextStrokeColor3=Color3.new(0,0,0)
+            u.Parent=nameTagGui
+        end
+        local hBg=Instance.new("Frame"); hBg.Size=UDim2.new(0.5,0,0,4)
+        hBg.Position=UDim2.new(0.25,0,1,2)
+        hBg.BackgroundColor3=Color3.fromRGB(80,80,80)
+        hBg.BorderSizePixel=0; hBg.Parent=nameTagGui
+        Instance.new("UICorner",hBg).CornerRadius=UDim.new(1,0)
+        local hF=Instance.new("Frame"); hF.Size=UDim2.new(1,0,1,0)
+        hF.BackgroundColor3=Color3.fromRGB(100,220,100)
+        hF.BorderSizePixel=0; hF.Parent=hBg
+        Instance.new("UICorner",hF).CornerRadius=UDim.new(1,0)
+        task.spawn(function()
+            while nameTagGui and nameTagGui.Parent do
+                pcall(function()
+                    local h2=char:FindFirstChildOfClass("Humanoid")
+                    if h2 then local p=h2.Health/h2.MaxHealth
+                        hF.Size=UDim2.new(math.clamp(p,0,1),0,1,0)
+                        hF.BackgroundColor3=p>0.5 and Color3.fromRGB(100,220,100)
+                            or (p>0.25 and Color3.fromRGB(220,200,80)
+                            or Color3.fromRGB(220,80,80))
+                    end
+                end)
+                task.wait(0.2)
+            end
+        end)
+    end)
+end
+
+-- ══════════════════════════════════════════════
+--   ULTRA NAME SPOOF — REPLACES NAME EVERYWHERE
+--   Plots, leaderboard, chat, game UIs, etc.
+-- ══════════════════════════════════════════════
+local nameSpooferRunning = false
+
+local function startNameSpoofer(newName, newDisplay, newUserId)
+    -- Get thumbnails for image spoofing
+    pcall(function()
+        local c, r = Players:GetUserThumbnailAsync(newUserId or originalUserId,
+            Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+        if r then targetThumb = c end
+    end)
+
+    -- Also get different sizes
+    local targetThumbSmall = nil
+    pcall(function()
+        local c, r = Players:GetUserThumbnailAsync(newUserId or originalUserId,
+            Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+        if r then targetThumbSmall = c end
+    end)
+
+    local originalThumbSmall = nil
+    pcall(function()
+        local c, r = Players:GetUserThumbnailAsync(originalUserId,
+            Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+        if r then originalThumbSmall = c end
+    end)
+
+    -- Also get body thumbnail
+    local targetThumbBody, originalThumbBody = nil, nil
+    pcall(function()
+        local c, r = Players:GetUserThumbnailAsync(newUserId or originalUserId,
+            Enum.ThumbnailType.AvatarThumbnail, Enum.ThumbnailSize.Size150x150)
+        if r then targetThumbBody = c end
+    end)
+    pcall(function()
+        local c, r = Players:GetUserThumbnailAsync(originalUserId,
+            Enum.ThumbnailType.AvatarThumbnail, Enum.ThumbnailSize.Size150x150)
+        if r then originalThumbBody = c end
+    end)
+
+    if nameSpooferRunning then return end
+    nameSpooferRunning = true
+
+    task.spawn(function()
+        while morphActive do
+            pcall(function()
+                local function replaceInGui(gui)
+                    for _, obj in ipairs(gui:GetDescendants()) do
+                        -- ════ TEXT REPLACEMENT ════
+                        pcall(function()
+                            if obj:IsA("TextLabel") or obj:IsA("TextButton")
+                            or obj:IsA("TextBox") then
+                                -- Skip our own GUI elements
+                                if obj:IsDescendantOf(sg) then return end
+
+                                local t = obj.Text
+                                local changed = false
+
+                                -- Exact matches first (most reliable)
+                                if t == originalName then
+                                    obj.Text = newDisplay or newName
+                                    changed = true
+                                elseif t == originalDisplay
+                                    and originalDisplay ~= originalName then
+                                    obj.Text = newDisplay or newName
+                                    changed = true
+                                elseif t == "@" .. originalName then
+                                    obj.Text = "@" .. newName
+                                    changed = true
+                                elseif t == originalName .. "'s Plot"
+                                    or t == originalName .. "'s plot" then
+                                    obj.Text = (newDisplay or newName) .. "'s Plot"
+                                    changed = true
+                                elseif t == originalDisplay .. "'s Plot"
+                                    or t == originalDisplay .. "'s plot" then
+                                    obj.Text = (newDisplay or newName) .. "'s Plot"
+                                    changed = true
+                                end
+
+                                -- Pattern matches (plots, ownership, etc.)
+                                if not changed and #t > 0 then
+                                    local newText = t
+
+                                    -- Replace possessive forms
+                                    -- "PlayerName's" → "MorphName's"
+                                    if #originalDisplay > 2
+                                    and newText:find(originalDisplay) then
+                                        newText = newText:gsub(
+                                            originalDisplay,
+                                            newDisplay or newName)
+                                    end
+                                    if #originalName > 2
+                                    and newText:find(originalName) then
+                                        newText = newText:gsub(
+                                            originalName,
+                                            newDisplay or newName)
+                                    end
+
+                                    -- Case insensitive for common patterns
+                                    -- "playername" → "morphname"
+                                    if not changed and #originalName > 2 then
+                                        local lower = newText:lower()
+                                        local origLower = originalName:lower()
+                                        if lower:find(origLower) then
+                                            -- Find and replace preserving surrounding text
+                                            local startI, endI = lower:find(origLower)
+                                            if startI then
+                                                newText = newText:sub(1, startI-1)
+                                                    .. (newDisplay or newName)
+                                                    .. newText:sub(endI+1)
+                                            end
+                                        end
+                                    end
+
+                                    if newText ~= t then
+                                        obj.Text = newText
+                                    end
+                                end
+                            end
+                        end)
+
+                        -- ════ IMAGE REPLACEMENT ════
+                        pcall(function()
+                            if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+                                if obj:IsDescendantOf(sg) then return end
+                                local img = obj.Image
+
+                                -- Replace headshot thumbnails
+                                if originalThumb and targetThumb
+                                and img == originalThumb then
+                                    obj.Image = targetThumb
+                                end
+                                if originalThumbSmall and targetThumbSmall
+                                and img == originalThumbSmall then
+                                    obj.Image = targetThumbSmall
+                                end
+
+                                -- Replace body thumbnails
+                                if originalThumbBody and targetThumbBody
+                                and img == originalThumbBody then
+                                    obj.Image = targetThumbBody
+                                end
+
+                                -- Replace userId-based URLs
+                                if img:find(tostring(originalUserId))
+                                and targetThumb then
+                                    obj.Image = targetThumb
+                                end
+
+                                -- Replace rbxthumb URLs
+                                if img:find("rbxthumb://type=Avatar")
+                                and img:find(tostring(originalUserId)) then
+                                    if targetThumb then
+                                        obj.Image = targetThumb
+                                    end
+                                end
+                                if img:find("rbxthumb://type=AvatarHeadShot")
+                                and img:find(tostring(originalUserId)) then
+                                    if targetThumb then
+                                        obj.Image = targetThumb
+                                    end
+                                end
+                            end
+                        end)
+                    end
+                end
+
+                pcall(function() replaceInGui(LP.PlayerGui) end)
+                pcall(function() replaceInGui(game:GetService("CoreGui")) end)
+            end)
+
+            task.wait(0.15) -- Fast scan for responsive name changes
+        end
+
+        nameSpooferRunning = false
+    end)
+end
+
+-- ══════════════════════════════════════════════
+--   MASTER MORPH
+-- ══════════════════════════════════════════════
+local function masterMorph(name, display, userId, player)
+    morphActive = true
+    morphedName = name; morphedDisplay = display
+    morphedUserId = userId; morphedAs = player
+
+    local char = LP.Character
+    if not char then toast("✗ No character", C.red); return end
+
+    toast("⏳ Morphing...", C.accent, 1.5)
+    print("\n══════ MORPH START ══════")
+
+    -- STEP 1: Try HumanoidDescription (handles EVERYTHING)
+    local descOk, descMsg = tryApplyDescription(char, userId, player)
+
+    if descOk then
+        print("[Morph] ✓ HumanoidDescription: " .. descMsg)
+        print("[Morph] Scale + Anims + Body = DONE via desc")
+        task.wait(0.5)
+
+        -- After ApplyDescription, overlay extra accessories from source
+        -- (ApplyDescription already handles most things, but we add source extras)
+        local source = nil
+        local sourceCloned = false
+
+        if player and player.Character then
+            source = player.Character
+        elseif userId then
+            pcall(function()
+                source = Players:GetCharacterAppearanceAsync(userId)
+                sourceCloned = true
+            end)
+        end
+
+        if source then
+            -- ApplyDescription already set clothing/body/scale
+            -- But we re-apply face just in case
+            pcall(function()
+                local tgtHead = char:FindFirstChild("Head")
+                local srcHead = source:FindFirstChild("Head")
+                if tgtHead and srcHead then
+                    for _, d in ipairs(srcHead:GetChildren()) do
+                        if d:IsA("Decal") then
+                            for _, old in ipairs(tgtHead:GetChildren()) do
+                                if old:IsA("Decal") then old:Destroy() end
+                            end
+                            d:Clone().Parent = tgtHead
+                        end
+                    end
+                end
+            end)
+
+            -- Re-apply animations from source Animate script
+            pcall(function()
+                local srcAnimate = source:FindFirstChild("Animate")
+                if srcAnimate then
+                    local hum = char:FindFirstChildOfClass("Humanoid")
+                    if hum then
+                        local animator = hum:FindFirstChildOfClass("Animator")
+                        if animator then
+                            for _, t2 in ipairs(animator:GetPlayingAnimationTracks()) do
+                                pcall(function() t2:Stop(0) end)
+                            end
+                        end
+                    end
+                    local old = char:FindFirstChild("Animate")
+                    if old then
+                        old.Disabled = true; task.wait(0.1); old:Destroy()
+                    end
+                    task.wait(0.1)
+                    local new = srcAnimate:Clone()
+                    new.Disabled = true; new.Parent = char
+                    task.wait(0.1); new.Disabled = false
+                    print("[Morph] ✓ Animate script replaced")
+                end
+            end)
+
+            if sourceCloned then
+                pcall(function() source:Destroy() end)
+            end
+        end
+    else
+        print("[Morph] ✗ HumanoidDescription failed: " .. descMsg)
+        print("[Morph] Using manual clone fallback...")
+
+        -- Get source model
+        local source = nil
+        local sourceCloned = false
+
+        if player and player.Character then
+            source = player.Character
+        end
+        if not source and userId then
+            pcall(function()
+                source = Players:GetCharacterAppearanceAsync(userId)
+                sourceCloned = true
+            end)
+        end
+
+        if source then
+            stripChar(char)
+            task.wait(0.15)
+            local results = cloneStuff(source, char)
+            print("[Morph] Manual results:")
+            print("  Accessories: " .. results.acc)
+            print("  Clothing: " .. results.cloth)
+            print("  Face: " .. tostring(results.face))
+            print("  Colors: " .. tostring(results.colors))
+            print("  Anims: " .. tostring(results.anims))
+
+            if sourceCloned then
+                pcall(function() source:Destroy() end)
+            end
+        else
+            print("[Morph] ✗ No source model available")
+        end
+    end
+
+    task.wait(0.2)
+
+    -- STEP 2: Name tag above head
+    setNameTag(name, display)
+
+    -- STEP 3: Set DisplayName
+    pcall(function()
+        char:FindFirstChildOfClass("Humanoid").DisplayName = display or name
+    end)
+
+    -- STEP 4: Start name spoofer (replaces name EVERYWHERE)
+    startNameSpoofer(name, display, userId)
+
+    -- STEP 5: Force restart Animate if still not working
+    pcall(function()
+        local animate = char:FindFirstChild("Animate")
+        if animate then
+            animate.Disabled = true
+            task.wait(0.15)
+            animate.Disabled = false
+        end
+    end)
+
+    print("══════ MORPH COMPLETE ══════\n")
+    toast("✓ Morphed → " .. (display or name), C.green)
+    if statusLbl then
+        statusLbl.Text = "✓ " .. (display or name)
+        statusLbl.TextColor3 = C.green
+    end
+end
+
+-- ═══════════ UNMORPH ═══════════
+local function unmorph()
+    morphActive = false; morphedAs = nil
+    morphedName = nil; morphedDisplay = nil; morphedUserId = nil
+    pcall(function() if nameTagGui then nameTagGui:Destroy(); nameTagGui=nil end end)
+    pcall(function()
+        local char = LP.Character; if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+            hum.DisplayName = originalDisplay
+
+            -- Try restore via description
+            pcall(function()
+                local desc = Players:GetHumanoidDescriptionFromUserId(originalUserId)
+                if desc then hum:ApplyDescription(desc) end
+            end)
+
+            -- Restart animate
+            local animate = char:FindFirstChild("Animate")
+            if animate then
+                animate.Disabled = true; task.wait(0.1); animate.Disabled = false
+            end
+        end
+    end)
+    toast("✓ Unmorphed", C.accent)
+    if statusLbl then
+        statusLbl.Text = "○ Not morphed"; statusLbl.TextColor3 = C.sub
+    end
+end
+
+-- ═══════════ RESPAWN ═══════════
+LP.CharacterAdded:Connect(function()
+    task.wait(1.5)
+    if morphActive then
+        if morphedAs and morphedAs.Parent then
+            masterMorph(morphedAs.Name, morphedAs.DisplayName,
+                morphedAs.UserId, morphedAs)
+        elseif morphedName and morphedUserId then
+            masterMorph(morphedName, morphedDisplay or morphedName,
+                morphedUserId, nil)
+        elseif morphedName then
+            setNameTag(morphedName, morphedDisplay or morphedName)
+            pcall(function()
+                LP.Character:FindFirstChildOfClass("Humanoid").DisplayName
+                    = morphedDisplay or morphedName
+            end)
+            startNameSpoofer(morphedName, morphedDisplay or morphedName, nil)
+        end
+    end
+end)
+
+-- ══════════════════════════════════════
+--   GUI LAYOUT
+-- ══════════════════════════════════════
+local tabF=Instance.new("Frame"); tabF.Size=UDim2.new(1,0,0,32)
+tabF.BackgroundTransparency=1; tabF.Parent=ct
+
+local sTab=Instance.new("TextButton")
+sTab.Size=UDim2.new(0.48,0,0,30); sTab.BackgroundColor3=C.tabOn
+sTab.TextColor3=C.white; sTab.Text="👥 Server"; sTab.TextSize=12
+sTab.Font=Enum.Font.GothamBold; sTab.AutoButtonColor=false
+sTab.BorderSizePixel=0; sTab.Parent=tabF
+Instance.new("UICorner",sTab).CornerRadius=UDim.new(0,8)
+
+local uTab=Instance.new("TextButton")
+uTab.Size=UDim2.new(0.48,0,0,30); uTab.Position=UDim2.new(0.52,0,0,0)
+uTab.BackgroundColor3=C.tabOff; uTab.TextColor3=C.tabText
+uTab.Text="✏️ Username"; uTab.TextSize=12; uTab.Font=Enum.Font.GothamBold
+uTab.AutoButtonColor=false; uTab.BorderSizePixel=0; uTab.Parent=tabF
+Instance.new("UICorner",uTab).CornerRadius=UDim.new(0,8)
+
+local sPage=Instance.new("Frame"); sPage.Size=UDim2.new(1,0,1,-80)
+sPage.Position=UDim2.new(0,0,0,36); sPage.BackgroundTransparency=1
+sPage.Visible=true; sPage.Parent=ct
+
+local sSearch=Instance.new("Frame"); sSearch.Size=UDim2.new(1,0,0,36)
+sSearch.BackgroundColor3=C.inputBg; sSearch.BorderSizePixel=0; sSearch.Parent=sPage
+Instance.new("UICorner",sSearch).CornerRadius=UDim.new(0,8)
+Instance.new("UIStroke",sSearch).Color=C.inputBor
+local si=Instance.new("TextLabel"); si.Text="🔍"; si.Size=UDim2.new(0,30,1,0)
+si.Position=UDim2.new(0,4,0,0); si.BackgroundTransparency=1
+si.TextColor3=C.sub; si.TextSize=14; si.Parent=sSearch
+local sBox=Instance.new("TextBox"); sBox.Size=UDim2.new(1,-40,1,0)
+sBox.Position=UDim2.new(0,34,0,0); sBox.BackgroundTransparency=1
+sBox.TextColor3=C.text; sBox.PlaceholderText="Search player..."
+sBox.PlaceholderColor3=C.sub; sBox.TextSize=12; sBox.Font=Enum.Font.Gotham
+sBox.TextXAlignment=Enum.TextXAlignment.Left; sBox.ClearTextOnFocus=false
+sBox.Parent=sSearch
+
+local sList=Instance.new("ScrollingFrame"); sList.Size=UDim2.new(1,0,1,-44)
+sList.Position=UDim2.new(0,0,0,42); sList.BackgroundTransparency=1
+sList.BorderSizePixel=0; sList.ScrollBarThickness=4
+sList.ScrollBarImageColor3=C.accent; sList.CanvasSize=UDim2.new(0,0,0,0)
+sList.Parent=sPage
+Instance.new("UIListLayout",sList).Padding=UDim.new(0,4)
+
+local uPage=Instance.new("Frame"); uPage.Size=UDim2.new(1,0,1,-80)
+uPage.Position=UDim2.new(0,0,0,36); uPage.BackgroundTransparency=1
+uPage.Visible=false; uPage.Parent=ct
+
+local uCard=Instance.new("Frame"); uCard.Size=UDim2.new(1,0,0,80)
+uCard.BackgroundColor3=C.card; uCard.BorderSizePixel=0; uCard.Parent=uPage
+Instance.new("UICorner",uCard).CornerRadius=UDim.new(0,8)
+local uL=Instance.new("TextLabel"); uL.Text="Enter any Roblox username:"
+uL.Size=UDim2.new(1,0,0,24); uL.Position=UDim2.new(0,14,0,8)
+uL.BackgroundTransparency=1; uL.TextColor3=C.sub; uL.TextSize=11
+uL.Font=Enum.Font.Gotham; uL.TextXAlignment=Enum.TextXAlignment.Left
+uL.Parent=uCard
+local uIC=Instance.new("Frame"); uIC.Size=UDim2.new(1,-24,0,32)
+uIC.Position=UDim2.new(0,12,0,36); uIC.BackgroundColor3=C.inputBg
+uIC.BorderSizePixel=0; uIC.Parent=uCard
+Instance.new("UICorner",uIC).CornerRadius=UDim.new(0,6)
+Instance.new("UIStroke",uIC).Color=C.inputBor
+local uIn=Instance.new("TextBox"); uIn.Size=UDim2.new(1,-16,1,0)
+uIn.Position=UDim2.new(0,8,0,0); uIn.BackgroundTransparency=1
+uIn.TextColor3=C.text; uIn.PlaceholderText="Username..."
+uIn.PlaceholderColor3=C.sub; uIn.TextSize=13
+uIn.Font=Enum.Font.GothamSemibold; uIn.TextXAlignment=Enum.TextXAlignment.Left
+uIn.ClearTextOnFocus=false; uIn.Parent=uIC
+
+local uBtn=Instance.new("TextButton"); uBtn.Size=UDim2.new(1,0,0,40)
+uBtn.Position=UDim2.new(0,0,0,88); uBtn.BackgroundColor3=C.accent
+uBtn.TextColor3=C.white; uBtn.Text="🎭 Morph Into Username"
+uBtn.TextSize=13; uBtn.Font=Enum.Font.GothamBold
+uBtn.AutoButtonColor=false; uBtn.BorderSizePixel=0; uBtn.Parent=uPage
+Instance.new("UICorner",uBtn).CornerRadius=UDim.new(0,8)
+
+local cCard=Instance.new("Frame"); cCard.Size=UDim2.new(1,0,0,80)
+cCard.Position=UDim2.new(0,0,0,140); cCard.BackgroundColor3=C.card
+cCard.BorderSizePixel=0; cCard.Parent=uPage
+Instance.new("UICorner",cCard).CornerRadius=UDim.new(0,8)
+local cL=Instance.new("TextLabel"); cL.Text="Or set custom display name:"
+cL.Size=UDim2.new(1,0,0,24); cL.Position=UDim2.new(0,14,0,8)
+cL.BackgroundTransparency=1; cL.TextColor3=C.sub; cL.TextSize=11
+cL.Font=Enum.Font.Gotham; cL.TextXAlignment=Enum.TextXAlignment.Left
+cL.Parent=cCard
+local cIC=Instance.new("Frame"); cIC.Size=UDim2.new(1,-24,0,32)
+cIC.Position=UDim2.new(0,12,0,36); cIC.BackgroundColor3=C.inputBg
+cIC.BorderSizePixel=0; cIC.Parent=cCard
+Instance.new("UICorner",cIC).CornerRadius=UDim.new(0,6)
+Instance.new("UIStroke",cIC).Color=C.inputBor
+local cIn=Instance.new("TextBox"); cIn.Size=UDim2.new(1,-16,1,0)
+cIn.Position=UDim2.new(0,8,0,0); cIn.BackgroundTransparency=1
+cIn.TextColor3=C.text; cIn.PlaceholderText="Custom name..."
+cIn.PlaceholderColor3=C.sub; cIn.TextSize=13
+cIn.Font=Enum.Font.GothamSemibold; cIn.TextXAlignment=Enum.TextXAlignment.Left
+cIn.ClearTextOnFocus=false; cIn.Parent=cIC
+
+local cBtn=Instance.new("TextButton"); cBtn.Size=UDim2.new(1,0,0,36)
+cBtn.Position=UDim2.new(0,0,0,228); cBtn.BackgroundColor3=C.orange
+cBtn.TextColor3=C.white; cBtn.Text="✏️ Name Only (No Avatar)"
+cBtn.TextSize=12; cBtn.Font=Enum.Font.GothamBold
+cBtn.AutoButtonColor=false; cBtn.BorderSizePixel=0; cBtn.Parent=uPage
+Instance.new("UICorner",cBtn).CornerRadius=UDim.new(0,8)
+
+-- Bottom bar
+local umBtn=Instance.new("TextButton"); umBtn.Size=UDim2.new(0.48,0,0,32)
+umBtn.Position=UDim2.new(0,0,1,-38); umBtn.BackgroundColor3=C.red
+umBtn.TextColor3=C.white; umBtn.Text="↩ Unmorph"
+umBtn.TextSize=11; umBtn.Font=Enum.Font.GothamBold
+umBtn.AutoButtonColor=false; umBtn.BorderSizePixel=0; umBtn.Parent=ct
+Instance.new("UICorner",umBtn).CornerRadius=UDim.new(0,6)
+
+local stCard=Instance.new("Frame"); stCard.Size=UDim2.new(0.48,0,0,32)
+stCard.Position=UDim2.new(0.52,0,1,-38); stCard.BackgroundColor3=C.card
+stCard.BorderSizePixel=0; stCard.Parent=ct
+Instance.new("UICorner",stCard).CornerRadius=UDim.new(0,6)
+statusLbl=Instance.new("TextLabel"); statusLbl.Text="○ Not morphed"
+statusLbl.Size=UDim2.new(1,-8,1,0); statusLbl.Position=UDim2.new(0,4,0,0)
+statusLbl.BackgroundTransparency=1; statusLbl.TextColor3=C.sub
+statusLbl.TextSize=10; statusLbl.Font=Enum.Font.GothamSemibold
+statusLbl.TextTruncate=Enum.TextTruncate.AtEnd; statusLbl.Parent=stCard
+
+-- Player list items
+local function createPI(parent, player, onClick)
+    local item=Instance.new("TextButton"); item.Size=UDim2.new(1,-4,0,48)
+    item.BackgroundColor3=C.listItem; item.BorderSizePixel=0; item.Text=""
+    item.AutoButtonColor=false; item.Parent=parent
+    Instance.new("UICorner",item).CornerRadius=UDim.new(0,6)
+    local avF=Instance.new("Frame"); avF.Size=UDim2.new(0,34,0,34)
+    avF.Position=UDim2.new(0,7,0.5,-17); avF.BackgroundColor3=C.card
+    avF.BorderSizePixel=0; avF.Parent=item
+    Instance.new("UICorner",avF).CornerRadius=UDim.new(1,0)
+    local avI=Instance.new("ImageLabel"); avI.Size=UDim2.new(1,-4,1,-4)
+    avI.Position=UDim2.new(0,2,0,2); avI.BackgroundTransparency=1; avI.Parent=avF
+    Instance.new("UICorner",avI).CornerRadius=UDim.new(1,0)
+    task.spawn(function() pcall(function()
+        local c2,r=Players:GetUserThumbnailAsync(player.UserId,
+            Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size48x48)
+        if r then avI.Image=c2 end
+    end) end)
+    local nL=Instance.new("TextLabel"); nL.Text=player.DisplayName
+    nL.Size=UDim2.new(1,-90,0,22); nL.Position=UDim2.new(0,48,0,4)
+    nL.BackgroundTransparency=1; nL.TextColor3=C.text; nL.TextSize=12
+    nL.Font=Enum.Font.GothamSemibold; nL.TextXAlignment=Enum.TextXAlignment.Left
+    nL.TextTruncate=Enum.TextTruncate.AtEnd; nL.Parent=item
+    local uL2=Instance.new("TextLabel"); uL2.Text="@"..player.Name
+    uL2.Size=UDim2.new(1,-90,0,16); uL2.Position=UDim2.new(0,48,0,26)
+    uL2.BackgroundTransparency=1; uL2.TextColor3=C.sub; uL2.TextSize=10
+    uL2.Font=Enum.Font.Gotham; uL2.TextXAlignment=Enum.TextXAlignment.Left
+    uL2.Parent=item
+    local mI=Instance.new("TextLabel"); mI.Text="🎭"
+    mI.Size=UDim2.new(0,30,1,0); mI.Position=UDim2.new(1,-34,0,0)
+    mI.BackgroundTransparency=1; mI.TextColor3=C.accent; mI.TextSize=18
+    mI.Parent=item
+    item.MouseEnter:Connect(function()
+        TS:Create(item,TweenInfo.new(0.1),{BackgroundColor3=C.listHov}):Play() end)
+    item.MouseLeave:Connect(function()
+        TS:Create(item,TweenInfo.new(0.1),{BackgroundColor3=C.listItem}):Play() end)
+    item.MouseButton1Click:Connect(function()
+        item.BackgroundColor3=C.accent
+        TS:Create(item,TweenInfo.new(0.3),{BackgroundColor3=C.listItem}):Play()
+        onClick()
+    end)
+end
+
+local function refreshList(filter)
+    for _,c2 in ipairs(sList:GetChildren()) do
+        if c2:IsA("TextButton") then c2:Destroy() end end
+    local fl=filter and filter:lower() or ""; local count=0
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LP then
+            if fl=="" or p.Name:lower():find(fl) or p.DisplayName:lower():find(fl) then
+                createPI(sList,p,function()
+                    masterMorph(p.Name,p.DisplayName,p.UserId,p)
+                end)
+                count=count+1
+    end end end
+    sList.CanvasSize=UDim2.new(0,0,0,count*52)
+    if count==0 then
+        local e=Instance.new("TextLabel"); e.Size=UDim2.new(1,0,0,40)
+        e.BackgroundTransparency=1; e.TextColor3=C.sub
+        e.Text="No players found"; e.TextSize=11; e.Font=Enum.Font.Gotham
+        e.Parent=sList
+    end
+end
+
+sBox:GetPropertyChangedSignal("Text"):Connect(function() refreshList(sBox.Text) end)
+Players.PlayerAdded:Connect(function() task.wait(0.5); refreshList(sBox.Text) end)
+Players.PlayerRemoving:Connect(function() task.wait(0.5); refreshList(sBox.Text) end)
+refreshList("")
+
+-- Button handlers
+uBtn.MouseButton1Click:Connect(function()
+    local un=uIn.Text; if un=="" then toast("✗ Enter username",C.red); return end
+    uBtn.Text="⏳ Loading..."; uBtn.BackgroundColor3=C.sub
+    task.spawn(function()
+        local uid=nil
+        pcall(function() uid=Players:GetUserIdFromNameAsync(un) end)
+        if not uid then toast("✗ Not found",C.red)
+            uBtn.Text="🎭 Morph Into Username"; uBtn.BackgroundColor3=C.accent; return end
+        local dn = un
+        pcall(function()
+            local info = Players:GetNameFromUserIdAsync(uid)
+            if info then un = info end
+        end)
+        masterMorph(un,dn,uid,nil)
+        uBtn.Text="🎭 Morph Into Username"; uBtn.BackgroundColor3=C.accent
+    end)
+end)
+
+cBtn.MouseButton1Click:Connect(function()
+    local n=cIn.Text; if n=="" then toast("✗ Enter name",C.red); return end
+    morphActive=true; morphedName=n; morphedDisplay=n
+    setNameTag(n,n)
+    pcall(function() LP.Character:FindFirstChildOfClass("Humanoid").DisplayName=n end)
+    startNameSpoofer(n,n,nil)
+    toast("✓ Name → "..n,C.green)
+    statusLbl.Text="✓ "..n; statusLbl.TextColor3=C.green
+end)
+
+umBtn.MouseButton1Click:Connect(function() unmorph() end)
+
+-- Tab switching
+local curTab="server"
+sTab.MouseButton1Click:Connect(function()
+    if curTab=="server" then return end; curTab="server"
+    sTab.BackgroundColor3=C.tabOn; sTab.TextColor3=C.white
+    uTab.BackgroundColor3=C.tabOff; uTab.TextColor3=C.tabText
+    sPage.Visible=true; uPage.Visible=false
+end)
+uTab.MouseButton1Click:Connect(function()
+    if curTab=="username" then return end; curTab="username"
+    uTab.BackgroundColor3=C.tabOn; uTab.TextColor3=C.white
+    sTab.BackgroundColor3=C.tabOff; sTab.TextColor3=C.tabText
+    uPage.Visible=true; sPage.Visible=false
+end)
+
+-- Dragging
+do local mouse=LP:GetMouse()
+    dragBtn.MouseButton1Down:Connect(function()
+        local sm=Vector2.new(mouse.X,mouse.Y); local sp=mf.Position
+        local mc,rc
+        mc=mouse.Move:Connect(function()
+            local d=Vector2.new(mouse.X,mouse.Y)-sm
+            mf.Position=UDim2.new(sp.X.Scale,sp.X.Offset+d.X,
+                sp.Y.Scale,sp.Y.Offset+d.Y)
+        end)
+        rc=UIS.InputEnded:Connect(function(i)
+            if i.UserInputType==Enum.UserInputType.MouseButton1 then
+                if mc then mc:Disconnect() end
+                if rc then rc:Disconnect() end
+            end
+        end)
+    end)
+end
+
+-- Minimize
+local minimized=false
+minBtn.MouseButton1Click:Connect(function()
+    minimized=not minimized
+    if minimized then
+        TS:Create(mf,TweenInfo.new(0.2),{Size=UDim2.new(0,300,0,36)}):Play()
+        task.delay(0.1,function() ct.Visible=false end)
+    else ct.Visible=true
+        TS:Create(mf,TweenInfo.new(0.2),{Size=UDim2.new(0,300,0,480)}):Play()
+    end
+end)
+
+-- Notif
+local nf=Instance.new("TextLabel"); nf.Size=UDim2.new(0,280,0,36)
+nf.Position=UDim2.new(0.5,-140,0,-45); nf.BackgroundColor3=C.titleBg
+nf.TextColor3=C.text; nf.Text="🎭 XoXo OP Morph v1 Loaded!"
+nf.TextSize=12; nf.Font=Enum.Font.GothamBold; nf.BorderSizePixel=0
+nf.Parent=sg; Instance.new("UICorner",nf).CornerRadius=UDim.new(0,8)
+Instance.new("UIStroke",nf).Color=C.accent
+TS:Create(nf,TweenInfo.new(0.4),{Position=UDim2.new(0.5,-140,0,15)}):Play()
+task.delay(3,function()
+    TS:Create(nf,TweenInfo.new(0.4),{Position=UDim2.new(0.5,-140,0,-45)}):Play()
+    task.wait(0.5); nf:Destroy()
+end)
+
+print("══════════════════════════════════════")
+print("[XoXo OP Morph v1] Loaded!")
+print("══════════════════════════════════════")
+print("How it works:")
+print("")
+print("APPROACH 1 (best): HumanoidDescription")
+print("  → Sets scale (blocky/slim/tall/short)")
+print("  → Sets animations (idle/walk/run)")
+print("  → Sets face, clothing, accessories")
+print("  → Sets body proportions")
+print("  If this works = PERFECT morph")
+print("")
+print("APPROACH 2 (fallback): Manual clone")
+print("  → Clones accessories + welds them")
+print("  → Clones clothing templates")
+print("  → Clones face (5 detection methods)")
+print("  → Clones body colors")
+print("  → Replaces Animate script")
+print("  → Tries to set scale values")
+print("")
+print("NAME SPOOF (runs continuously):")
+print("  → Scans ALL guis every 0.15s")
+print("  → Replaces name in plots/leaderboard")
+print("  → Replaces name in chat")
+print("  → Replaces name in game-specific UIs")
+print("  → Replaces avatar thumbnails")
+print("  → Handles possessive ('s Plot)")
+print("  → Case-insensitive matching")
+print("══════════════════════════════════════")
